@@ -1,0 +1,219 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  ADMIN
+  DRIVER
+  OWNER
+}
+
+enum ViolationType {
+  RED_LIGHT
+  SPEEDING
+  WRONG_LANE
+  ILLEGAL_PARKING
+  HELMET
+  SEAT_BELT
+  WRONG_DIRECTION
+  SIGNAL
+}
+
+enum PaymentMethod {
+  BKASH
+  NAGAD
+  CARD
+  CASH
+}
+
+enum PaymentStatus {
+  PENDING
+  COMPLETED
+  FAILED
+  REFUNDED
+}
+
+enum NotificationType {
+  VIOLATION
+  PAYMENT
+  REMINDER
+  SYSTEM
+}
+
+enum AppealStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+model User {
+  id            String    @id @default(cuid())
+  email         String    @unique
+  password      String
+  name          String?
+  role          UserRole  @default(DRIVER)
+  phone         String?
+  nid           String?   @unique
+  license       String?   @unique
+  address       String?
+  emergencyContact String?
+  image         String?
+  emailVerified DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  vehicles      Vehicle[]
+  violations    Violation[]
+  payments      Payment[]
+  notifications Notification[]
+  appeals       Appeal[]
+  activities    ActivityLog[]
+}
+
+model Vehicle {
+  id              String    @id @default(cuid())
+  registrationNo  String    @unique
+  vehicleId       String    @unique
+  type            String
+  manufacturer    String
+  model           String
+  engineNo        String
+  chassisNo       String
+  fuelType        String
+  registrationDate DateTime
+  registrationExpiry DateTime
+  roadTaxExpiry   DateTime
+  fitnessExpiry   DateTime
+  insuranceExpiry DateTime
+  color           String
+  image           String?
+  status          String    @default("active")
+  ownerId         String
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  owner           User      @relation(fields: [ownerId], references: [id])
+  violations      Violation[]
+  serviceHistory  ServiceHistory[]
+}
+
+model Violation {
+  id              String    @id @default(cuid())
+  violationNo     String    @unique
+  vehicleId       String
+  driverId        String
+  type            ViolationType
+  date            DateTime
+  time            String
+  location        String
+  latitude        Float?
+  longitude       Float?
+  evidence        String?
+  description     String?
+  fineAmount      Float
+  officerName     String?
+  status          String    @default("pending")
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  vehicle         Vehicle   @relation(fields: [vehicleId], references: [id])
+  driver          User      @relation(fields: [driverId], references: [id])
+  payments        Payment[]
+  appeals         Appeal[]
+}
+
+model Payment {
+  id              String    @id @default(cuid())
+  amount          Float
+  method          PaymentMethod
+  status          PaymentStatus @default(PENDING)
+  violationId     String?
+  userId          String
+  transactionId   String    @unique
+  invoiceNo       String    @unique
+  description     String?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  violation       Violation? @relation(fields: [violationId], references: [id])
+  user            User      @relation(fields: [userId], references: [id])
+}
+
+model Notification {
+  id              String    @id @default(cuid())
+  userId          String
+  title           String
+  message         String
+  type            NotificationType
+  read            Boolean   @default(false)
+  createdAt       DateTime  @default(now())
+
+  user            User      @relation(fields: [userId], references: [id])
+}
+
+model Appeal {
+  id              String    @id @default(cuid())
+  violationId     String
+  userId          String
+  reason          String
+  documents       String?
+  status          AppealStatus @default(PENDING)
+  adminResponse   String?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  violation       Violation @relation(fields: [violationId], references: [id])
+  user            User      @relation(fields: [userId], references: [id])
+}
+
+model ServiceHistory {
+  id              String    @id @default(cuid())
+  vehicleId       String
+  serviceType     String
+  date            DateTime
+  mileage         Int?
+  cost            Float?
+  description     String?
+  createdAt       DateTime  @default(now())
+
+  vehicle         Vehicle   @relation(fields: [vehicleId], references: [id])
+}
+
+model Document {
+  id              String    @id @default(cuid())
+  userId          String
+  vehicleId       String?
+  type            String
+  name            String
+  url             String
+  size            Int
+  mimeType        String
+  createdAt       DateTime  @default(now())
+
+  user            User      @relation(fields: [userId], references: [id])
+  vehicle         Vehicle?  @relation(fields: [vehicleId], references: [id])
+}
+
+model ActivityLog {
+  id              String    @id @default(cuid())
+  userId          String
+  action          String
+  details         String?
+  ipAddress       String?
+  createdAt       DateTime  @default(now())
+
+  user            User      @relation(fields: [userId], references: [id])
+}
+
+model Settings {
+  id              String    @id @default(cuid())
+  key             String    @unique
+  value           String
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+}
